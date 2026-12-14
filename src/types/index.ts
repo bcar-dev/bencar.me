@@ -6,6 +6,8 @@ export interface PostFrontmatter {
     draft?: boolean;
     heroImage?: string;
     heroImageAlt?: string;
+    /** 'contain' shows the whole cover in square thumbnails instead of cropping it. */
+    heroImageFit?: 'contain';
 }
 
 export interface PostHeading {

@@ -5,6 +5,7 @@ pubDatetime: 2026-11-22T19:00:00+01:00
 tags: ['development', 'workflow', 'tools', 'ai']
 heroImage: '/assets/img/2026/herdr-my-new-favorite-app/cover.png'
 heroImageAlt: 'Line drawing of a ram beside an app window of agents, terminal panes and issues, with one issue passing through three numbered cards into a new terminal on a git branch.'
+heroImageFit: 'contain'
 ---
 
 For a while, my agent setup was the Herdr TUI running inside Ghostty. I recently started using the new [Herdr desktop app](https://herdr.dev/) instead, and I'm starting to like it a lot.

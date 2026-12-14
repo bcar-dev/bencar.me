@@ -5,6 +5,7 @@ pubDatetime: 2026-12-14T19:00:00+01:00
 tags: ['development', 'workflow', 'tools', 'ai']
 heroImage: '/assets/img/2026/a-weekend-of-herdr-mods/cover.jpg'
 heroImageAlt: 'Line drawing of the Herdr logo rushing toward an app window, whose top bar badges each open a card: an issue, a pull request, a deploy list, a review and a meeting reminder.'
+heroImageFit: 'contain'
 ---
 
 A few weeks ago I wrote about [the Herdr desktop app](/posts/herdr-my-new-favorite-app) and the Linear mod I started for it. This weekend I spent some time playing with more mods, and Herdr is slowly becoming the place where I spend most of my day.

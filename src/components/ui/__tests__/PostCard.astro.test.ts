@@ -7,7 +7,10 @@ import PostCard from '../PostCard.astro';
 import { makePost } from '@/test/factories';
 
 const getHeroImage = vi.fn();
-vi.mock('@/lib/heroImages', () => ({ getHeroImage: (src?: string) => getHeroImage(src) }));
+vi.mock('@/lib/heroImages', () => ({
+    getHeroImage: (src?: string) => getHeroImage(src),
+    THUMBNAIL_SIZE: 768,
+}));
 
 let container: AstroContainer;
 beforeAll(async () => {
@@ -41,5 +44,23 @@ describe('PostCard.astro', () => {
         const html = await container.renderToString(PostCard, { props: { post } });
         expect(getHeroImage).toHaveBeenCalledWith('/assets/img/hero.png');
         expect(html).toContain('<img');
+        expect(html).not.toContain('/thumbnails/');
+    });
+
+    it('shows a contained cover through its square thumbnail', async () => {
+        getHeroImage.mockReturnValue({
+            src: '/_astro/hero.png',
+            width: 1600,
+            height: 900,
+            format: 'png',
+        });
+        const post = makePost({
+            slug: 'wide-cover',
+            frontmatter: { heroImage: '/assets/img/hero.png', heroImageFit: 'contain' },
+        });
+        const html = await container.renderToString(PostCard, { props: { post } });
+        expect(html).toContain('src="/thumbnails/wide-cover.webp"');
+        expect(html).toContain('width="768"');
+        expect(html).toContain('height="768"');
     });
 });

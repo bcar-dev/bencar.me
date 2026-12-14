@@ -87,6 +87,7 @@ function parsePost(filePath: string): Post {
         draft: rawFrontmatter.draft,
         heroImage: rawFrontmatter.heroImage,
         heroImageAlt: rawFrontmatter.heroImageAlt,
+        heroImageFit: rawFrontmatter.heroImageFit,
     };
 
     return {
