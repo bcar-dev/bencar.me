@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { Element, Root } from 'hast';
 import sharp from 'sharp';
 import { displayedRatio, rehypeImageRatio } from '../rehypeImageRatio';
@@ -30,6 +30,20 @@ describe('rehypeImageRatio', () => {
         ]);
         expect(portrait).toBe('--ratio: 0.75');
         expect(landscape).toBe('--ratio: 1.3333');
+    });
+
+    it('adds the landscape class to the classes an image already has', async () => {
+        const landscape = img('../../../assets/img/2026/put-a-date-on-it/ventoux-summit-view.jpeg');
+        landscape.properties.className = ['photo'];
+        await run([landscape]);
+        expect(landscape.properties.className).toEqual(['photo', 'landscape']);
+    });
+
+    it('fails loudly when an image has no readable size', async () => {
+        vi.spyOn(sharp.prototype, 'metadata').mockResolvedValueOnce({});
+        await expect(displayedRatio('/any/image.png')).rejects.toThrow(
+            'Cannot read the size of /any/image.png'
+        );
     });
 
     it('marks landscape images, and only those', async () => {

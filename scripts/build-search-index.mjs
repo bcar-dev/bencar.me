@@ -109,9 +109,9 @@ export async function renderPost(filePath) {
 }
 
 /**
- * Build the Pagefind index and write its chunked output to `outputDir`.
+ * Build the Pagefind index of the posts in `contentDir` and write its chunked output to `outputDir`.
  */
-export async function buildSearchIndex(outputDir = DEFAULT_OUTPUT_DIR) {
+export async function buildSearchIndex(outputDir = DEFAULT_OUTPUT_DIR, contentDir = CONTENT_DIR) {
     await fs.rm(outputDir, { recursive: true, force: true });
 
     const { index, errors: createErrors } = await pagefind.createIndex({
@@ -124,7 +124,7 @@ export async function buildSearchIndex(outputDir = DEFAULT_OUTPUT_DIR) {
     }
 
     let count = 0;
-    for await (const filePath of walkMarkdown(CONTENT_DIR)) {
+    for await (const filePath of walkMarkdown(contentDir)) {
         const doc = await renderPost(filePath);
         if (!doc) continue;
         const { errors } = await index.addHTMLFile(doc);

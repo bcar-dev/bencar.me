@@ -35,11 +35,11 @@ export default getViteConfig({
                 'src/lib/pagefind.ts',
             ],
             reporter: ['text', 'text-summary'],
-            // 100% lines + functions across .ts, .vue, .astro and the build script.
-            // Statements/branches sit just below 100 due to defensive race guards in
-            // Search and Vue-compiler-generated template branches that v8 miscounts
-            // (and /* v8 ignore */ doesn't work in .vue).
-            thresholds: { lines: 100, functions: 100, statements: 97, branches: 95 },
+            // 100% across .ts, .vue, .astro and the build script, except a few template
+            // branches of Navigation, TableOfContents and TagFilter: the Astro page tests
+            // also render them on the server, where a menu is never open, no heading is
+            // current and no tag is selected (and /* v8 ignore */ doesn't work in .vue).
+            thresholds: { lines: 100, functions: 100, statements: 100, branches: 99 },
         },
     },
 });

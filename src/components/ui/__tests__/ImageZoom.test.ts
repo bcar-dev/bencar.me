@@ -198,6 +198,30 @@ describe('ImageZoom', () => {
         await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
     });
 
+    it('plays the zoom back only once when closed again while it plays', async () => {
+        const { getByRole } = render(ImageZoom);
+        const dialog = getByRole('dialog', { hidden: true });
+        await userEvent.click(image('article'));
+        await waitFor(() => expect(dialog).toHaveAttribute('open'));
+        let finishClosing!: () => void;
+        nextFinished = new Promise<void>((resolve) => (finishClosing = resolve));
+        await userEvent.click(dialog);
+        const animationsAfterFirstClose = animateCalls.length;
+        await userEvent.click(dialog);
+        expect(animateCalls).toHaveLength(animationsAfterFirstClose);
+        finishClosing();
+        await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    });
+
+    it('closes without a zoom when no image was opened', async () => {
+        const { getByRole } = render(ImageZoom);
+        const dialog = getByRole('dialog', { hidden: true });
+        dialog.setAttribute('open', '');
+        dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+        await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+        expect(animateCalls).toEqual([]);
+    });
+
     it('closes with the same animation on Esc', async () => {
         const { getByRole } = render(ImageZoom);
         const dialog = getByRole('dialog', { hidden: true });

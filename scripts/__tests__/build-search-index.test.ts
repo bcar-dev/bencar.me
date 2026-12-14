@@ -179,6 +179,19 @@ describe('buildSearchIndex', () => {
         const written = await fs.readdir(out);
         expect(written).toContain('pagefind.js');
     }, 60_000);
+
+    it('leaves drafts out of the index', async () => {
+        await writePost('drafts/published.md', ['---', 'title: Live', '---', 'body'].join('\n'));
+        await writePost(
+            'drafts/draft.md',
+            ['---', 'title: Draft', 'draft: true', '---', 'body'].join('\n')
+        );
+        const { count } = await buildSearchIndex(
+            path.join(tmp, 'drafts-out'),
+            path.join(tmp, 'drafts')
+        );
+        expect(count).toBe(1);
+    }, 60_000);
 });
 
 describe('build-search-index CLI', () => {

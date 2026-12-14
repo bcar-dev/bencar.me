@@ -58,8 +58,44 @@ function pagefindWith(results: any[]) {
     };
 }
 
+/** A Pagefind stub that answers each query with `answer(query)`. */
+function pagefindBy(answer: (query: string) => Promise<{ results: any[] }>) {
+    return {
+        search: vi.fn(answer),
+        preload: vi.fn(async () => {}),
+        options: vi.fn(async () => {}),
+    };
+}
+
+/** A promise settled from the outside, to make a search or a result answer late. */
+function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+    });
+    return { promise, resolve, reject };
+}
+
 const PLACEHOLDER = 'Search for anything...';
 const flushDebounce = () => new Promise((r) => setTimeout(r, 350));
+const settle = () => new Promise((r) => setTimeout(r));
+
+/** Searches "alpha", then "beta", and waits for the "beta" results. */
+async function searchAlphaThenBeta() {
+    const user = userEvent.setup();
+    const utils = render(Search);
+    const input = utils.getByPlaceholderText(PLACEHOLDER);
+    await user.type(input, 'alpha');
+    await flushDebounce();
+    await user.clear(input);
+    await user.type(input, 'beta');
+    await waitFor(() =>
+        expect(utils.container.querySelector('a[href="/posts/beta"]')).not.toBeNull()
+    );
+    return utils;
+}
 
 beforeEach(() => {
     mockedLoad.mockReset();
@@ -221,6 +257,128 @@ describe('Search', () => {
         await user.click(getByRole('button', { name: /clear search/i }));
         expect(input.value).toBe('');
         expect(container.querySelector('a[href="/posts/a"]')).toBeNull();
+    });
+
+    it('falls back to an empty slug when the url has no path', async () => {
+        mockedLoad.mockResolvedValue(pagefindWith([stub({ metaUndefined: true, url: '/' })]));
+        const user = userEvent.setup();
+        const { getByPlaceholderText, container } = render(Search);
+        await user.type(getByPlaceholderText(PLACEHOLDER), 'root');
+        await waitFor(() => expect(container.querySelector('a[href="/posts/"]')).not.toBeNull());
+    });
+
+    describe('when an earlier search answers after a newer one', () => {
+        const beta = { results: [stub({ slug: 'beta', title: 'Beta' })] };
+
+        it('drops the results of the earlier search', async () => {
+            const late = deferred<{ results: any[] }>();
+            mockedLoad.mockResolvedValue(
+                pagefindBy((q) => (q === 'alpha' ? late.promise : Promise.resolve(beta)))
+            );
+            const { container } = await searchAlphaThenBeta();
+            late.resolve({ results: [stub({ slug: 'alpha', title: 'Alpha' })] });
+            await settle();
+            expect(container.querySelector('a[href="/posts/alpha"]')).toBeNull();
+        });
+
+        it('drops the earlier results whose details arrive late', async () => {
+            const late = deferred<any>();
+            const alpha = { id: 'alpha', data: () => late.promise };
+            mockedLoad.mockResolvedValue(
+                pagefindBy((q) => Promise.resolve(q === 'alpha' ? { results: [alpha] } : beta))
+            );
+            const { container } = await searchAlphaThenBeta();
+            late.resolve(await stub({ slug: 'alpha', title: 'Alpha' }).data());
+            await settle();
+            expect(container.querySelector('a[href="/posts/alpha"]')).toBeNull();
+        });
+
+        it('ignores the failure of the earlier search', async () => {
+            const late = deferred<{ results: any[] }>();
+            mockedLoad.mockResolvedValue(
+                pagefindBy((q) => (q === 'alpha' ? late.promise : Promise.resolve(beta)))
+            );
+            const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+            const { container } = await searchAlphaThenBeta();
+            late.reject(new Error('too late'));
+            await settle();
+            expect(error).not.toHaveBeenCalled();
+            expect(container.querySelector('a[href="/posts/beta"]')).not.toBeNull();
+        });
+    });
+
+    describe('loading more results', () => {
+        /** Ten "alpha" results plus an eleventh whose details answer when `late` settles. */
+        function alphaWithLateEleventh(late: Promise<unknown>) {
+            const first = Array.from({ length: 10 }, (_, i) => stub({ slug: `p${i + 1}` }));
+            const eleventh = { id: 'p11', data: vi.fn(() => late) };
+            const beta = { results: [stub({ slug: 'beta', title: 'Beta' })] };
+            mockedLoad.mockResolvedValue(
+                pagefindBy((q) =>
+                    Promise.resolve(q === 'beta' ? beta : { results: [...first, eleventh] })
+                )
+            );
+            return eleventh;
+        }
+
+        async function searchAndLoadMore() {
+            const user = userEvent.setup();
+            const utils = render(Search);
+            const input = utils.getByPlaceholderText(PLACEHOLDER);
+            await user.type(input, 'alpha');
+            await waitFor(() =>
+                expect(utils.container.querySelector('a[href="/posts/p1"]')).not.toBeNull()
+            );
+            return {
+                ...utils,
+                user,
+                input,
+                loadMore: utils.getByRole('button', { name: /load more/i }),
+            };
+        }
+
+        it('loads the next page only once when clicked twice in a row', async () => {
+            const late = deferred<any>();
+            const eleventh = alphaWithLateEleventh(late.promise);
+            const { loadMore, container } = await searchAndLoadMore();
+            loadMore.click();
+            loadMore.click();
+            expect(eleventh.data).toHaveBeenCalledTimes(1);
+            late.resolve(await stub({ slug: 'p11' }).data());
+            await waitFor(() =>
+                expect(container.querySelector('a[href="/posts/p11"]')).not.toBeNull()
+            );
+        });
+
+        it.each([
+            [
+                'answers',
+                (late: ReturnType<typeof deferred<any>>) =>
+                    stub({ slug: 'p11' }).data().then(late.resolve),
+            ],
+            [
+                'fails',
+                (late: ReturnType<typeof deferred<any>>) => late.reject(new Error('too late')),
+            ],
+        ])(
+            'drops the next page when it %s after a new search',
+            async (_: string, settleLate: (late: ReturnType<typeof deferred<any>>) => unknown) => {
+                const late = deferred<any>();
+                alphaWithLateEleventh(late.promise);
+                const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+                const { loadMore, user, input, container } = await searchAndLoadMore();
+                await user.click(loadMore);
+                await user.clear(input);
+                await user.type(input, 'beta');
+                await waitFor(() =>
+                    expect(container.querySelector('a[href="/posts/beta"]')).not.toBeNull()
+                );
+                await settleLate(late);
+                await settle();
+                expect(container.querySelector('a[href="/posts/p11"]')).toBeNull();
+                expect(error).not.toHaveBeenCalled();
+            }
+        );
     });
 
     it('reads the initial query from the ?q= URL param on mount', async () => {
