@@ -84,6 +84,11 @@
         @apply sm:aspect-square;
     }
 
+    /* Videos are raw <video> tags in the markdown (files in public/), framed like images. */
+    .markdown-content video {
+        @apply mx-auto block h-auto max-w-full rounded-lg border border-border;
+    }
+
     .markdown-content hr {
         @apply border-border;
     }
